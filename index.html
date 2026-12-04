@@ -120,13 +120,13 @@
   .overlay.hidden { display: none; }
   .overlay .card { max-width: 440px; margin: auto; }
   .overlay h2 {
-    margin: 0 0 10px;
-    font-size: 26px;
+    margin: 0 0 6px;
+    font-size: 24px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--player);
   }
-  .overlay p { margin: 6px 0; font-size: 14px; line-height: 1.5; color: #c9d2ea; }
+  .overlay p { margin: 5px 0; font-size: 13px; line-height: 1.45; color: #c9d2ea; }
   .overlay .big { font-size: 20px; color: #fff; }
   .overlay .credit { font-size: 11px; color: #8d97b5; }
   .overlay kbd {
@@ -139,7 +139,7 @@
     color: #fff;
   }
   button.primary {
-    margin-top: 14px;
+    margin-top: 10px;
     background: var(--accent);
     color: var(--accent-text);
     border: 0;
@@ -156,8 +156,8 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 12px 18px;
-    margin: 12px 0 0;
+    gap: 8px 16px;
+    margin: 8px 0 0;
     font-size: 12px;
     color: #c9d2ea;
   }
@@ -245,9 +245,9 @@
     <div class="card">
       <h2 id="ovTitle">Filled It!</h2>
       <div id="ovBody">
-        <p>You travel along the <b>edge</b> of the open field. Steer into the open to draw a trail; return to the edge and the area you cut off is <b>filled</b>. Filled ground is solid, so you can only move around its edge, and you stop at the edge until you press a direction again.</p>
-        <p>Bouncing <b>aliens</b> roam the open field. If one touches you or your trail, you lose a life.</p>
-        <p>Seal an alien into a pocket cut off from the main field to <b>trap</b> it for a bonus. Fill <b>75%</b> of the field, or trap every alien, to clear the level.</p>
+        <p>You travel along the <b>edge</b> of the open field. Steer into the open to draw a trail; return to the edge and the area you cut off is <b>filled</b>. Filled ground is solid: you stop at its edge until you press a direction again.</p>
+        <p>Bouncing <b>aliens</b> roam the open field. If one touches you or your trail, you lose a life. Seal one into a pocket cut off from the main field to <b>trap</b> it for a bonus.</p>
+        <p>Fill <b>75%</b> of the field, or trap every alien, to clear the level.</p>
         <p><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>P</kbd> pause · <kbd>R</kbd> restart · swipe on touch</p>
         <p class="credit">Inspired by Burkhard Ratheiser's 1998 Java game <i>Fill It!</i></p>
         <div class="legend">
