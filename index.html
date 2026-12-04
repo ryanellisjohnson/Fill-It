@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filled It!</title>
+<meta name="description" content="Filled It! is a Qix/Xonix-style territory game inspired by Burkhard Ratheiser's 1998 Fill It!: draw lines through open space to claim it while bouncing aliens try to cut you off.">
+<style>
+  :root {
+    --bg: #e9ecf3;
+    --panel: #ffffff;
+    --text: #15192b;
+    --muted: #5d657d;
+    --accent: #c2287a;
+    --accent-text: #ffffff;
+    --border: #cfd4e2;
+    --hud: #0f1a30;
+    --hud-text: #e8ecf7;
+    --sea: #0a1a33;
+    --sea2: #0d2246;
+    --land: #2fb27e;
+    --land2: #27996c;
+    --edge: #a8f0cf;
+    --trail: #ff3fa3;
+    --player: #ffe14d;
+    --sea-alien: #ff6a3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b0f1a;
+      --panel: #141a2b;
+      --text: #e8ecf7;
+      --muted: #9aa3bd;
+      --border: #26304a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0f1a;
+    --panel: #141a2b;
+    --text: #e8ecf7;
+    --muted: #9aa3bd;
+    --border: #26304a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  header {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  h1 span { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .hud {
+    width: 100%;
+    max-width: 820px;
+    background: var(--hud);
+    color: var(--hud-text);
+    border-radius: 10px 10px 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .hud div { display: flex; flex-direction: column; min-width: 0; }
+  .hud b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .hud small { color: #9fb0d6; letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; }
+  .hud .lives b { letter-spacing: 2px; color: var(--player); }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 820px;
+    background: var(--hud);
+    border-radius: 0 0 10px 10px;
+    padding: 0 6px 6px;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0 0 6px 6px;
+    background: var(--sea);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0 6px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 10, 24, 0.82);
+    color: #e8ecf7;
+    border-radius: 0 0 6px 6px;
+    text-align: center;
+    padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay .card { max-width: 440px; }
+  .overlay h2 {
+    margin: 0 0 10px;
+    font-size: 26px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--player);
+  }
+  .overlay p { margin: 6px 0; font-size: 14px; line-height: 1.5; color: #c9d2ea; }
+  .overlay .big { font-size: 20px; color: #fff; }
+  .overlay .credit { font-size: 11px; color: #8d97b5; }
+  .overlay kbd {
+    background: #27314d;
+    border: 1px solid #3c4870;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 12px;
+    color: #fff;
+  }
+  button.primary {
+    margin-top: 14px;
+    background: var(--accent);
+    color: var(--accent-text);
+    border: 0;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 12px 26px;
+    cursor: pointer;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 18px;
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: #c9d2ea;
+  }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 10px; height: 10px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    border-radius: 2px;
+    background: var(--c);
+  }
+  .controls {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .controls button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  footer.credit {
+    width: 100%;
+    max-width: 820px;
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  footer.credit a { color: var(--accent); }
+  .dpad {
+    display: none;
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(3, 56px);
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .dpad button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 22px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .dpad .u { grid-column: 2; grid-row: 1; }
+  .dpad .l { grid-column: 1; grid-row: 2; }
+  .dpad .r { grid-column: 3; grid-row: 2; }
+  .dpad .d { grid-column: 2; grid-row: 3; }
+  @media (pointer: coarse) { .dpad { display: grid; } }
+  @media (max-width: 480px) {
+    .hud { grid-template-columns: repeat(2, 1fr); }
+    .controls { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Filled <span>It!</span></h1>
+  <div class="sub">claim 75% of the field</div>
+</header>
+
+<div class="hud">
+  <div><small>Score</small><b id="score">0</b></div>
+  <div><small>Level</small><b id="level">1</b></div>
+  <div><small>Filled</small><b id="pct">0%</b></div>
+  <div class="lives"><small>Lives</small><b id="lives">■■■</b></div>
+</div>
+
+<div class="stage">
+  <canvas id="game" width="768" height="528"></canvas>
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <h2 id="ovTitle">Filled It!</h2>
+      <div id="ovBody">
+        <p>You travel along the <b>edge</b> of the open field. Steer into the open to draw a trail; return to the edge and the area you cut off is <b>filled</b>. Filled ground is solid, so you can only move around its edge, and you stop at the edge until you press a direction again.</p>
+        <p>Bouncing <b>aliens</b> roam the open field. If one touches you or your trail, you lose a life.</p>
+        <p>Seal an alien into a pocket cut off from the main field to <b>trap</b> it for a bonus. Fill <b>75%</b> of the field, or trap every alien, to clear the level.</p>
+        <p><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move · <kbd>P</kbd> pause · <kbd>R</kbd> restart · swipe on touch</p>
+        <p class="credit">Inspired by Burkhard Ratheiser's 1998 Java game <i>Fill It!</i></p>
+        <div class="legend">
+          <span style="--c: var(--player)">You</span>
+          <span style="--c: var(--trail)">Trail</span>
+          <span style="--c: var(--edge)">Edge</span>
+          <span style="--c: var(--land)">Filled</span>
+          <span style="--c: var(--sea-alien)">Alien</span>
+        </div>
+      </div>
+      <button class="primary" id="ovBtn">Start</button>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <span id="best">Best: 0</span>
+  <span>
+    <button id="soundBtn" type="button">Sound: on</button>
+    <button id="pauseBtn" type="button">Pause</button>
+    <button id="restartBtn" type="button">Restart</button>
+  </span>
+</div>
+
+<footer class="credit">Filled It! is an original homage to <i>Fill It!</i> (1998) by Burkhard Ratheiser. <a href="https://github.com/ryanellisjohnson/Fill-It">Source on GitHub</a></footer>
+
+<div class="dpad" id="dpad">
+  <button class="u" data-dir="0,-1" type="button" aria-label="Up">▲</button>
+  <button class="l" data-dir="-1,0" type="button" aria-label="Left">◀</button>
+  <button class="r" data-dir="1,0" type="button" aria-label="Right">▶</button>
+  <button class="d" data-dir="0,1" type="button" aria-label="Down">▼</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- constants ----------
+  const COLS = 64, ROWS = 44, CELL = 12;
+  const SEA = 0, LAND = 1, TRAIL = 2;
+  const TARGET = 0.75;
+  const INTERIOR = (COLS - 2) * (ROWS - 2);
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  canvas.width = COLS * CELL;
+  canvas.height = ROWS * CELL;
+
+  const $ = id => document.getElementById(id);
+  const ui = {
+    score: $('score'), level: $('level'), pct: $('pct'), lives: $('lives'),
+    overlay: $('overlay'), ovTitle: $('ovTitle'), ovBody: $('ovBody'), ovBtn: $('ovBtn'),
+    best: $('best'), soundBtn: $('soundBtn'), pauseBtn: $('pauseBtn'), restartBtn: $('restartBtn'),
+  };
+
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const colors = {};
+  function loadColors() {
+    for (const k of ['sea', 'sea2', 'land', 'land2', 'edge', 'trail', 'player', 'sea-alien']) {
+      colors[k] = css('--' + k);
+    }
+  }
+  loadColors();
+
+  // ---------- persistence (best score only) ----------
+  function loadBest() { try { return +localStorage.getItem('filledit-best') || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem('filledit-best', String(v)); } catch (e) {} }
+  let best = loadBest();
+  ui.best.textContent = 'Best: ' + best;
+
+  // ---------- sound ----------
+  let soundOn = true;
+  let actx = null;
+  function beep(freq, dur, type, vol) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'square';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol || 0.05, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      o.connect(g).connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + dur);
+    } catch (e) {}
+  }
+  const sfx = {
+    fill: n => { beep(440 + Math.min(n, 400), 0.12, 'square', 0.05); setTimeout(() => beep(660 + Math.min(n, 400), 0.15, 'square', 0.04), 70); },
+    die: () => { beep(220, 0.25, 'sawtooth', 0.07); setTimeout(() => beep(110, 0.4, 'sawtooth', 0.07), 120); },
+    level: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.06), i * 110)); },
+    step: () => beep(1200, 0.02, 'square', 0.012),
+    trap: () => { [880, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'square', 0.06), i * 60)); },
+  };
+
+  // ---------- state ----------
+  let grid, player, seaAliens;
+  let score = 0, level = 1, lives = 3, filledCells = 0;
+  let state = 'title'; // title | playing | paused | levelclear | dead | gameover | confirm
+  let tickMs = 75, acc = 0, lastT = 0;
+  let flash = 0, shake = 0;
+  let particles = [];
+  let drawing = false;
+  let fresh = false;   // a direction key was pressed since the last step
+
+  const idx = (x, y) => y * COLS + x;
+  const inBounds = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
+  const cellAt = (x, y) => inBounds(x, y) ? grid[idx(x, y)] : LAND;
+
+  function newGrid() {
+    grid = new Uint8Array(COLS * ROWS);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      grid[idx(x, y)] = (x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1) ? LAND : SEA;
+    }
+    filledCells = 0;
+  }
+
+  function resetPlayer() {
+    player = { x: COLS >> 1, y: 0, dx: 0, dy: 0 };
+    drawing = false;
+    ensurePlayerOnEdge();
+  }
+
+  function rnd(n) { return Math.floor(Math.random() * n); }
+
+  function spawnAliens() {
+    seaAliens = [];
+    const nSea = 1 + level;            // one more alien per level
+    for (let i = 0; i < nSea; i++) {
+      let x, y, tries = 0;
+      do { x = 4 + rnd(COLS - 8); y = 6 + rnd(ROWS - 12); tries++; } while (tries < 50 && Math.abs(x - player.x) < 10 && y < 12);
+      seaAliens.push({ x, y, dx: rnd(2) ? 1 : -1, dy: rnd(2) ? 1 : -1, phase: Math.random() * 6.28 });
+    }
+  }
+
+  function startLevel() {
+    newGrid();
+    resetPlayer();
+    spawnAliens();
+    tickMs = Math.max(42, 78 - (level - 1) * 4);
+    particles = [];
+    toasts = [];
+    updateHud();
+  }
+
+  function newGame() {
+    score = 0; level = 1; lives = 3;
+    startLevel();
+    setState('playing');
+  }
+
+  // ---------- HUD / overlay ----------
+  function pct() { return filledCells / INTERIOR; }
+  function updateHud() {
+    ui.score.textContent = score;
+    ui.level.textContent = level;
+    ui.pct.textContent = Math.floor(pct() * 100) + '%';
+    ui.lives.textContent = lives > 0 ? '■'.repeat(lives) : '—';
+  }
+
+  function showOverlay(title, html, btn) {
+    ui.ovTitle.textContent = title;
+    ui.ovBody.innerHTML = html;
+    ui.ovBtn.textContent = btn;
+    ui.overlay.classList.remove('hidden');
+  }
+  function hideOverlay() { ui.overlay.classList.add('hidden'); }
+
+  function setState(s) {
+    state = s;
+    ui.pauseBtn.textContent = s === 'paused' ? 'Resume' : 'Pause';
+    if (s === 'playing') { hideOverlay(); lastT = performance.now(); acc = 0; }
+  }
+
+  // ---------- fill logic ----------
+  function closeTrail() {
+    // Label every connected open region. Regions with no alien are filled
+    // (classic rule). Among regions that hold aliens, only the largest stays
+    // open: smaller pockets are filled too and the aliens inside are trapped.
+    const label = new Int32Array(COLS * ROWS).fill(-1);
+    const areas = [];
+    const stack = [];
+    for (let s0 = 0; s0 < grid.length; s0++) {
+      if (grid[s0] !== SEA || label[s0] !== -1) continue;
+      const id = areas.length; areas.push(0);
+      label[s0] = id; stack.push(s0);
+      while (stack.length) {
+        const i = stack.pop(); areas[id]++;
+        const x = i % COLS, y = (i - x) / COLS;
+        const nb = [i - 1, i + 1, i - COLS, i + COLS];
+        if (x === 0) nb[0] = -1; if (x === COLS - 1) nb[1] = -1;
+        if (y === 0) nb[2] = -1; if (y === ROWS - 1) nb[3] = -1;
+        for (const j of nb) if (j >= 0 && grid[j] === SEA && label[j] === -1) { label[j] = id; stack.push(j); }
+      }
+    }
+    // Which regions hold aliens, and which of those is the biggest.
+    const hasAlien = new Uint8Array(areas.length);
+    for (const a of seaAliens) { const l = label[idx(a.x, a.y)]; if (l >= 0) hasAlien[l] = 1; }
+    let keep = -1;
+    for (let r = 0; r < areas.length; r++) if (hasAlien[r] && (keep < 0 || areas[r] > areas[keep])) keep = r;
+
+    let gained = 0;
+    for (let i = 0; i < grid.length; i++) {
+      if (grid[i] === TRAIL || (grid[i] === SEA && label[i] !== keep)) {
+        if (grid[i] === SEA) spawnFillParticles(i);
+        grid[i] = LAND;
+        gained++;
+      }
+    }
+    // Trap aliens that were sealed into a filled pocket.
+    let trapped = 0;
+    seaAliens = seaAliens.filter(a => {
+      if (label[idx(a.x, a.y)] === keep) return true;
+      trapped++;
+      burst(a.x, a.y, colors['sea-alien']);
+      return false;
+    });
+    filledCells += gained;
+    // Score: 1 per cell, with a bonus for big captures and trapped aliens.
+    let pts = gained;
+    if (gained >= 300) pts += gained;          // double for huge grabs
+    else if (gained >= 120) pts += gained >> 1;
+    pts += trapped * 500;
+    score += pts * level;
+    if (gained > 0) sfx.fill(gained);
+    if (trapped > 0) {
+      sfx.trap();
+      toast(player.x, player.y, `TRAPPED ${trapped > 1 ? 'x' + trapped + ' ' : ''}+${trapped * 500 * level}`);
+    }
+    flash = gained >= 120 || trapped ? 1 : 0.35;
+    drawing = false;
+    ensurePlayerOnEdge();
+    updateHud();
+    if (seaAliens.length === 0) levelClear(true);
+    else if (pct() >= TARGET) levelClear(false);
+  }
+
+  function burst(cx, cy, color) {
+    for (let k = 0; k < 24; k++) {
+      const ang = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
+      particles.push({ x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 1, life: 1, color });
+    }
+  }
+
+  let toasts = [];
+  function toast(cx, cy, text) {
+    toasts.push({ x: Math.min(Math.max(cx * CELL, 60), canvas.width - 60), y: Math.max(cy * CELL, 30), text, life: 1 });
+  }
+
+  function spawnFillParticles(i) {
+    if (particles.length > 400 || Math.random() > 0.08) return;
+    const x = i % COLS, y = (i - x) / COLS;
+    particles.push({ x: x * CELL + CELL / 2, y: y * CELL + CELL / 2, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2 - 0.5, life: 1 });
+  }
+
+  function clearTrail() {
+    for (let i = 0; i < grid.length; i++) if (grid[i] === TRAIL) grid[i] = SEA;
+    drawing = false;
+  }
+
+  function die() {
+    sfx.die();
+    shake = 1;
+    clearTrail();
+    lives--;
+    updateHud();
+    if (lives <= 0) {
+      setState('gameover');
+      if (score > best) { best = score; saveBest(best); ui.best.textContent = 'Best: ' + best; }
+      showOverlay('Game Over',
+        `<p class="big">Score ${score}</p><p>You reached level ${level} and filled ${Math.floor(pct() * 100)}% of it.</p>` +
+        (score >= best && score > 0 ? '<p>New best score!</p>' : ''), 'Play again');
+    } else {
+      resetPlayer();
+      setState('dead');
+      showOverlay('Caught!', `<p class="big">${lives} ${lives === 1 ? 'life' : 'lives'} left</p><p>Your trail was cut. Press any key to continue.</p>`, 'Continue');
+    }
+  }
+
+  function levelClear(allTrapped) {
+    sfx.level();
+    const bonus = level * 500 + (allTrapped ? 1000 * level : Math.floor((pct() - TARGET) * 10000));
+    score += bonus;
+    lives++;
+    updateHud();
+    setState('levelclear');
+    showOverlay(allTrapped ? 'All aliens trapped!' : `Level ${level} clear!`,
+      `<p class="big">${allTrapped ? 'Field secured' : Math.floor(pct() * 100) + '% filled'}</p><p>Bonus +${bonus} · extra life</p><p>Next: ${level + 2} aliens, faster.</p>`,
+      'Next level');
+  }
+
+  // ---------- update ----------
+  function setDir(dx, dy) {
+    if (state !== 'playing') return;
+    // No reversing straight back onto your own trail while drawing.
+    if (drawing && dx === -player.dx && dy === -player.dy) return;
+    player.dx = dx; player.dy = dy;
+    fresh = true;
+  }
+
+  // Filled ground is solid: the player may only stand on filled cells that
+  // touch the open field (8-neighbourhood), i.e. the edge of the unfilled area.
+  function walkable(x, y) {
+    if (!inBounds(x, y) || grid[idx(x, y)] !== LAND) return false;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      if (!ox && !oy) continue;
+      const c = cellAt(x + ox, y + oy);
+      if (c === SEA || c === TRAIL) return true;
+    }
+    return false;
+  }
+
+  // If a fill left the player on solid interior, slide them to the nearest edge cell.
+  function ensurePlayerOnEdge() {
+    if (walkable(player.x, player.y)) return;
+    const seen = new Uint8Array(COLS * ROWS);
+    const q = [idx(player.x, player.y)];
+    seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h];
+      const x = i % COLS, y = (i - x) / COLS;
+      if (walkable(x, y)) { player.x = x; player.y = y; player.dx = player.dy = 0; return; }
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + ox, ny = y + oy;
+        if (!inBounds(nx, ny)) continue;
+        const j = idx(nx, ny);
+        if (!seen[j] && grid[j] === LAND) { seen[j] = 1; q.push(j); }
+      }
+    }
+  }
+
+  function movePlayer() {
+    if (player.dx === 0 && player.dy === 0) return;
+    const nx = player.x + player.dx, ny = player.y + player.dy;
+    if (!inBounds(nx, ny)) { player.dx = player.dy = 0; return; }
+    const target = grid[idx(nx, ny)];
+    if (target === TRAIL) { die(); return; }   // crossed your own trail
+    if (target === LAND && !walkable(nx, ny)) { player.dx = player.dy = 0; return; }  // solid ground
+    // Momentum along the edge never carries you into the open: leaving solid
+    // ground takes a deliberate key press.
+    if (target === SEA && !drawing && !fresh) { player.dx = player.dy = 0; return; }
+    fresh = false;
+    const wasSea = grid[idx(player.x, player.y)] === TRAIL;
+    player.x = nx; player.y = ny;
+    if (target === SEA) {
+      grid[idx(nx, ny)] = TRAIL;
+      drawing = true;
+      sfx.step();
+    } else if (wasSea && target === LAND) {
+      closeTrail();
+    }
+  }
+
+  function moveSeaAlien(a) {
+    // Bounce off LAND; TRAIL and SEA are passable, but touching TRAIL kills the player.
+    let { x, y, dx, dy } = a;
+    if (cellAt(x + dx, y) === LAND) dx = -dx;
+    if (cellAt(x, y + dy) === LAND) dy = -dy;
+    if (cellAt(x + dx, y + dy) === LAND) { dx = -dx; dy = -dy; }
+    if (cellAt(x + dx, y + dy) === LAND) { return; } // boxed in this tick; wait
+    a.dx = dx; a.dy = dy;
+    a.x = x + dx; a.y = y + dy;
+    if (grid[idx(a.x, a.y)] === TRAIL) return true;
+    if (a.x === player.x && a.y === player.y) return true;
+    return false;
+  }
+
+  function tick() {
+    movePlayer();
+    if (state !== 'playing') return;
+    for (const a of seaAliens) if (moveSeaAlien(a)) { die(); return; }
+  }
+
+  // ---------- render ----------
+  const land = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  function draw(t) {
+    ctx.save();
+    if (shake > 0) { ctx.translate((Math.random() - 0.5) * 8 * shake, (Math.random() - 0.5) * 8 * shake); shake = Math.max(0, shake - 0.08); }
+
+    // Sea
+    ctx.fillStyle = colors.sea;
+    ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+    // faint grid on the sea
+    ctx.fillStyle = colors.sea2;
+    for (let y = 0; y < ROWS; y++) for (let x = (y & 1); x < COLS; x += 2) {
+      if (grid[idx(x, y)] === SEA) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
+
+    // Land
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const c = grid[idx(x, y)];
+      if (c === LAND) {
+        ctx.fillStyle = ((x + y) & 1) ? colors.land : colors.land2;
+        ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+        if (walkable(x, y)) {
+          ctx.fillStyle = colors.edge;
+          ctx.fillRect(x * CELL + 3, y * CELL + 3, CELL - 6, CELL - 6);
+        }
+      } else if (c === TRAIL) {
+        ctx.fillStyle = colors.trail;
+        ctx.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.life -= 0.03;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color || colors.player;
+      ctx.fillRect(p.x, p.y, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+
+    // Sea aliens
+    for (const a of seaAliens) {
+      const cx = a.x * CELL + CELL / 2, cy = a.y * CELL + CELL / 2;
+      const pulse = 1 + 0.15 * Math.sin(t / 120 + a.phase);
+      ctx.shadowColor = colors['sea-alien']; ctx.shadowBlur = 14;
+      ctx.fillStyle = colors['sea-alien'];
+      ctx.beginPath(); ctx.arc(cx, cy, (CELL / 2 + 1) * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(cx - 2, cy - 2, 2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Player
+    if (state !== 'gameover') {
+      const px = player.x * CELL, py = player.y * CELL;
+      ctx.shadowColor = colors.player; ctx.shadowBlur = 12;
+      ctx.fillStyle = colors.player;
+      ctx.fillRect(px - 1, py - 1, CELL + 2, CELL + 2);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#7a5a00';
+      ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
+    }
+
+    // Floating text
+    for (let i = toasts.length - 1; i >= 0; i--) {
+      const tt = toasts[i];
+      tt.y -= 0.6; tt.life -= 0.012;
+      if (tt.life <= 0) { toasts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, tt.life * 2);
+      ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+      ctx.strokeText(tt.text, tt.x, tt.y);
+      ctx.fillStyle = colors.player;
+      ctx.fillText(tt.text, tt.x, tt.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Flash on capture
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${flash * 0.35})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      flash = Math.max(0, flash - 0.05);
+    }
+    ctx.restore();
+  }
+
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (state === 'playing') {
+      acc += Math.min(100, t - lastT);
+      lastT = t;
+      while (acc >= tickMs && state === 'playing') { acc -= tickMs; tick(); }
+    } else {
+      lastT = t;
+    }
+    draw(t);
+  }
+
+  // ---------- input ----------
+  const KEYS = {
+    ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0], W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0],
+  };
+
+  let beforeConfirm = 'playing';
+  function resumeFromConfirm() {
+    // Go back to whatever was interrupted; a paused game stays paused.
+    if (beforeConfirm === 'paused') { setState('paused'); showOverlay('Paused', '<p>Press <kbd>P</kbd> or the button to resume.</p>', 'Resume'); }
+    else setState('playing');
+  }
+
+  function advance() {
+    // What the overlay button (or any key) does in each non-playing state.
+    if (state === 'confirm') { newGame(); return; }
+    if (state === 'title' || state === 'gameover') newGame();
+    else if (state === 'levelclear') { level++; startLevel(); setState('playing'); }
+    else if (state === 'dead' || state === 'paused') setState('playing');
+  }
+
+  function togglePause() {
+    if (state === 'playing') { setState('paused'); showOverlay('Paused', '<p>Press <kbd>P</kbd> or the button to resume.</p>', 'Resume'); }
+    else if (state === 'paused') setState('playing');
+  }
+
+  function restart() {
+    if (state === 'title') return;
+    if (state === 'playing' || state === 'paused' || state === 'dead' || state === 'levelclear') {
+      beforeConfirm = state === 'paused' ? 'paused' : 'playing';
+      setState('confirm');
+      showOverlay('Start over?', `<p>You are on level ${level} with ${score} points.</p><p>Press <kbd>R</kbd> or <kbd>Enter</kbd> to restart, <kbd>Esc</kbd> to keep playing.</p>`, 'Restart');
+    } else {
+      newGame();
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (state === 'confirm') newGame(); else restart(); return; }
+    if (state === 'confirm') {
+      if (e.key === 'Enter') { e.preventDefault(); newGame(); }
+      else if (e.key === 'Escape') { e.preventDefault(); resumeFromConfirm(); }
+      return;
+    }
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
+    if (KEYS[e.key]) {
+      e.preventDefault();
+      if (state === 'playing') setDir(...KEYS[e.key]);
+      else if (state !== 'paused') advance();
+      return;
+    }
+    if ((e.key === ' ' || e.key === 'Enter') && state !== 'playing') { e.preventDefault(); advance(); }
+  });
+
+  ui.ovBtn.addEventListener('click', advance);
+  ui.pauseBtn.addEventListener('click', () => { if (state === 'playing' || state === 'paused') togglePause(); });
+  ui.restartBtn.addEventListener('click', restart);
+  ui.soundBtn.addEventListener('click', () => { soundOn = !soundOn; ui.soundBtn.textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); if (soundOn) beep(880, 0.05, 'square', 0.03); });
+
+  // D-pad
+  document.querySelectorAll('#dpad button').forEach(b => {
+    const [dx, dy] = b.dataset.dir.split(',').map(Number);
+    const go = e => { e.preventDefault(); if (state === 'playing') setDir(dx, dy); else if (state !== 'paused' && state !== 'confirm') advance(); };
+    b.addEventListener('pointerdown', go);
+  });
+
+  // Swipe on canvas
+  let sx = 0, sy = 0, swiping = false;
+  canvas.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; swiping = true; });
+  canvas.addEventListener('pointermove', e => {
+    if (!swiping) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+    swiping = false;
+    if (Math.abs(dx) > Math.abs(dy)) setDir(Math.sign(dx), 0); else setDir(0, Math.sign(dy));
+  });
+  canvas.addEventListener('pointerup', () => { swiping = false; });
+
+  // Theme changes (colors are read from CSS tokens)
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', loadColors);
+  }
+
+  // ---------- boot ----------
+  newGrid();
+  resetPlayer();
+  spawnAliens();
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
