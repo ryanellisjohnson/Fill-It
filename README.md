@@ -3,7 +3,9 @@
 A browser arcade game in the Qix / Xonix tradition, written as a single HTML file with no dependencies.
 It is an original homage to **Fill It!** (1998), the Java applet by Burkhard Ratheiser.
 
-**Play it:** open `index.html` in any modern browser, or serve the folder with any static host.
+**Play it now:** <https://ryanellisjohnson.github.io/Fill-It/>
+
+Or open `index.html` in any modern browser. There is nothing to build or install.
 
 ## How to play
 
